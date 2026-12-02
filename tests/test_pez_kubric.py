@@ -99,3 +99,17 @@ def test_probe_without_standardizing_runs_and_differs():
     a, _, _ = fit_predict(X[tr], t, tr, X[te], g, solver="adamw", epochs=20)
     b, _, _ = fit_predict(X[tr], t, tr, X[te], g, solver="adamw", epochs=20, standardize=False)
     assert a.shape == b.shape and not np.allclose(a, b)
+
+
+def test_motion_blur_smears_the_ball_along_its_path():
+    from physprobe import stimuli
+    row = {"direction_deg": 0, "speed": 6, "start_x": 0.0, "start_y": 0.0}
+    still = stimuli.render_row("velocity", row, 4, 128, "plain").astype(float)
+    blur = stimuli.render_row("velocity", row, 4, 128, "plain", blur=1.0).astype(float)
+    bg = still[1, 0, 0]
+    on = lambda im: (np.abs(im - bg).sum(-1) > 20)
+    a, b = on(still[1]), on(blur[1])
+    ws = a.any(0).sum()
+    wb = b.any(0).sum()
+    hs, hb = a.any(1).sum(), b.any(1).sum()
+    assert wb > ws and abs(hb - hs) <= 1   # longer along x (the motion), same height

@@ -85,7 +85,7 @@ def cmd_make(a):
         k, v = g.split("=", 1)
         grid[k] = stimuli.parse_levels(v)
     ds = datasets.write_synthetic(a.out, a.family, grid, a.n_starts, a.seed, a.frames, a.render_res,
-                                  a.floor, a.view_m, a.plugin)
+                                  a.floor, a.view_m, a.plugin, blur=a.blur)
     print(f"{a.family}: {len(ds)} videos -> {a.out}/manifest.csv (frames are rendered on demand)")
     if not a.no_preview:
         datasets.write_contact_sheet(ds, Path(a.out) / "preview.png")
@@ -962,6 +962,8 @@ def main(argv=None):
     p.add_argument("--render-res", type=int, default=256)
     p.add_argument("--floor", default="noise", choices=["noise", "plain", "checker"])
     p.add_argument("--view-m", type=float, default=8.0, help="side of the visible area in metres")
+    p.add_argument("--blur", type=float, default=0.0,
+                   help="motion blur: shutter open for this fraction of a frame interval (0 = none)")
     p.add_argument("--plugin", nargs="*", default=[], help="python files registering extra families")
     p.add_argument("--no-preview", action="store_true")
     p.set_defaults(fn=cmd_make)
