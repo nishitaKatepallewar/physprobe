@@ -1,0 +1,13 @@
+source,renderer,layer_numbering,probe,target,L0,L1,L2,L3,L4,L5,L6,L7,L8
+paper Fig. 2c (read off the figure; approximate),Kubric (paper),unstated,unstated,direction_deg,0.22,0.33,0.38,0.53,0.52,0.67,0.55,0.50,0.95
+this repo,Kubric (scripts/kubric_ball.py),blocks (layer i = output of block i),ridge,direction_deg,0.85,0.91,0.93,0.95,0.97,0.97,0.98,0.98,0.99
+this repo,Kubric,paper (layer 0 = patch embedding),ridge,direction_deg,0.21,0.85,0.91,0.93,0.95,0.97,0.97,0.98,0.98
+this repo,Kubric,paper,AdamW sweep (z-scored features),direction_deg,0.17,0.80,0.87,0.90,0.93,0.95,0.96,0.97,0.98
+this repo,Kubric,paper,AdamW sweep (raw features),direction_deg,0.00,0.62,0.76,0.80,0.83,0.90,0.94,0.94,0.95
+this repo,own renderer,blocks,ridge,direction_deg,0.83,0.93,0.94,0.96,0.96,0.96,0.97,0.97,0.98
+paper Fig. 2c (read off the figure; approximate),Kubric (paper),unstated,unstated,speed,0.84,0.85,0.86,0.86,0.90,0.90,0.88,0.87,0.96
+this repo,Kubric,blocks,ridge,speed,0.97,0.95,0.96,0.95,0.96,0.98,0.98,0.99,0.99
+this repo,Kubric,paper,ridge,speed,0.31,0.97,0.95,0.96,0.95,0.96,0.98,0.98,0.99
+this repo,Kubric,paper,AdamW sweep (z-scored features),speed,0.26,0.94,0.92,0.94,0.93,0.95,0.97,0.98,0.98
+this repo,Kubric,paper,AdamW sweep (raw features),speed,0.04,0.81,0.86,0.86,0.88,0.90,0.96,0.96,0.97
+this repo,own renderer,blocks,ridge,speed,0.98,0.98,0.97,0.96,0.96,0.98,0.98,0.99,0.99
