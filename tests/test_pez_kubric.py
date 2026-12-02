@@ -1,0 +1,71 @@
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from physprobe import pez
+from physprobe.cli import main
+
+
+def test_pez_sigmoid_curve_passes_and_flat_fails():
+    L = np.arange(24)
+    rising = 0.1 + 0.85 / (1 + np.exp(-(L - 7) * 1.5))
+    r = pez.criterion(L, rising, "r2")
+    assert r["pez"] and 0.2 < r["inflection_frac"] < 0.4 and r["rise"] > 0.7
+    flat = np.full(24, 0.9) + np.random.default_rng(0).normal(0, 0.01, 24)
+    assert not pez.criterion(L, flat, "r2")["c1_fit"]
+    acc = 0.5 + 0.03 / (1 + np.exp(-(L - 7)))  # rises, but only 3 points above chance
+    assert not pez.criterion(L, acc, "accuracy")["c3_magnitude"]
+
+
+def test_pez_command(tmp_path):
+    L = np.arange(24)
+    df = pd.DataFrame({"target": "direction_deg", "kind": "circular", "layer": L,
+                       "r2_mean": 0.1 + 0.85 / (1 + np.exp(-(L - 7) * 1.5))})
+    df.to_csv(tmp_path / "probe_summary.csv", index=False)
+    main(["pez", "--probe", str(tmp_path), "--out", str(tmp_path / "pez.csv")])
+    assert pd.read_csv(tmp_path / "pez.csv").pez.iloc[0]
+
+
+def _kubric_script():
+    spec = importlib.util.spec_from_file_location(
+        "kubric_ball", Path(__file__).resolve().parents[1] / "scripts" / "kubric_ball.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_kubric_design_matches_the_paper():
+    k = _kubric_script()
+    v, a = k.design("velocity", 0), k.design("acceleration", 0)
+    assert len(v) == 392 and len(a) == 280
+    xy = np.array([[r["start_x"], r["start_y"]] for r in v])
+    assert np.abs(xy).max() <= 2.0
+    # starts are drawn separately for each (direction, speed) pair
+    pairs = pd.DataFrame(v).groupby("pair_id")[["start_x"]].first()
+    assert pairs.start_x.nunique() == len(pairs) == 56
+    # constant velocity, and the stepped variant holds position within each tubelet
+    p = k.positions(v[10], "velocity", "ordinary")
+    d = np.diff(p, axis=0)
+    assert np.allclose(d, d[0]) and np.allclose(np.linalg.norm(d[0]) * 24, v[10]["speed"])
+    s = k.positions(v[10], "velocity", "stepped")
+    assert np.allclose(s[0], s[1]) and np.allclose(s[2], p[2]) and not np.allclose(s[1], s[2])
+    # constant acceleration from rest
+    q = k.positions(a[5], "acceleration", "ordinary")
+    dd = np.diff(q, 2, axis=0)
+    assert np.allclose(dd, dd[0]) and np.allclose(np.linalg.norm(dd[0]) * 24 ** 2, a[5]["accel"])
+
+
+def test_kubric_design_only_writes_a_manifest(tmp_path):
+    k = _kubric_script()
+    import sys
+    argv = sys.argv
+    try:
+        sys.argv = ["kubric_ball.py", "--set", "velocity", "--out", str(tmp_path), "--design-only"]
+        k.main()
+    finally:
+        sys.argv = argv
+    m = pd.read_csv(tmp_path / "manifest.csv")
+    assert len(m) == 392 and {"path", "direction_deg", "speed", "speed_pxf", "start_id"} <= set(m.columns)
+    assert (tmp_path / "kubric_settings.json").exists()
