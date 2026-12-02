@@ -134,7 +134,7 @@ def cmd_extract(a):
                         a.ablate_combine)
     c = extract(ds, enc, a.out, a.batch_size, a.frames, parse_layers(a.patch_layers, L),
                 parse_layers(a.time_layers, L), parse_layers(a.fc1_layers, L),
-                parse_layers(a.fc2_layers, L), edit, a.attn_stats, a.limit)
+                parse_layers(a.fc2_layers, L), edit, a.attn_stats, a.limit, indexing=a.indexing)
     print(f"activations: {c.pooled.shape} (videos, layers, dim) -> {a.out}")
 
 
@@ -997,6 +997,9 @@ def main(argv=None):
     p.add_argument("--fc1-layers", default="none")
     p.add_argument("--fc2-layers", default="none")
     p.add_argument("--attn-stats", action="store_true", help="record per-head attention distance")
+    p.add_argument("--indexing", default="blocks", choices=["blocks", "paper"],
+                   help="blocks: layer i = output of block i; paper: layer 0 = patch embedding, "
+                        "layer i = output of block i-1 (Hugging Face hidden_states)")
     p.add_argument("--ablate-layers", default=None)
     p.add_argument("--ablate-spatial", type=float, default=None)
     p.add_argument("--ablate-temporal", type=int, default=None)

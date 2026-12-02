@@ -40,6 +40,7 @@ class Capture:
     fc1_layers: tuple = ()  # [B, 4d]     MLP hidden units (post-activation), mean over tokens
     fc2_layers: tuple = ()  # [B, d]      MLP output, mean over tokens
     token_layers: tuple = ()  # [B, N, d]   everything (large)
+    embed: bool = False  # [B, d]      patch embedding (input to the first block), mean over tokens
 
 
 @dataclass
@@ -190,6 +191,12 @@ class Encoder:
                     return new
             return hook
 
+        embed = [None]
+        if getattr(cap, "embed", False):
+            def embed_hook(_m, args, kwargs):
+                h = args[0] if args else kwargs.get("hidden_states")
+                embed[0] = h.float().mean(1).cpu()
+            handles.append(self.blocks[0].register_forward_pre_hook(embed_hook, with_kwargs=True))
         for i, b in enumerate(self.blocks):
             handles.append(b.register_forward_hook(block_hook(i)))
         for i in set(cap.fc1_layers):
@@ -212,6 +219,8 @@ class Encoder:
         res = {}
         if cap.pooled:
             res["pooled"] = torch.stack(pooled, 1).numpy()
+        if embed[0] is not None:
+            res["embed"] = embed[0].numpy()
         for k in ("patch", "time", "fc1", "fc2", "tokens"):
             for i, v in out[k].items():
                 res[f"{k}_L{i}"] = v.numpy()

@@ -69,3 +69,16 @@ def test_kubric_design_only_writes_a_manifest(tmp_path):
     m = pd.read_csv(tmp_path / "manifest.csv")
     assert len(m) == 392 and {"path", "direction_deg", "speed", "speed_pxf", "start_id"} <= set(m.columns)
     assert (tmp_path / "kubric_settings.json").exists()
+
+
+def test_extract_paper_indexing_shifts_layers_by_one(tmp_path):
+    main(["make", "velocity", "--out", str(tmp_path / "data"), "--grid", "direction_deg=0,90",
+          "speed=2", "--n-starts", "2"])
+    common = ["--random-init", "--tiny", "--res", "64", "--device", "cpu"]
+    main(["extract", "--data", str(tmp_path / "data"), "--out", str(tmp_path / "b")] + common)
+    main(["extract", "--data", str(tmp_path / "data"), "--out", str(tmp_path / "p"), "--indexing", "paper"] + common)
+    b, p = np.load(tmp_path / "b" / "pooled.npy"), np.load(tmp_path / "p" / "pooled.npy")
+    e = np.load(tmp_path / "b" / "embed.npy")
+    assert b.shape == p.shape
+    np.testing.assert_allclose(p[:, 0], e, rtol=1e-5, atol=1e-6)        # paper layer 0 = embedding
+    np.testing.assert_allclose(p[:, 1:], b[:, :-1], rtol=1e-5, atol=1e-6)  # paper layer i = block i-1
