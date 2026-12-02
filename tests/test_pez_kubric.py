@@ -82,3 +82,20 @@ def test_extract_paper_indexing_shifts_layers_by_one(tmp_path):
     assert b.shape == p.shape
     np.testing.assert_allclose(p[:, 0], e, rtol=1e-5, atol=1e-6)        # paper layer 0 = embedding
     np.testing.assert_allclose(p[:, 1:], b[:, :-1], rtol=1e-5, atol=1e-6)  # paper layer i = block i-1
+
+
+def test_probe_without_standardizing_runs_and_differs():
+    from physprobe.probes import Target, fit_predict
+    rng = np.random.default_rng(0)
+    n, d = 120, 16
+    X = rng.normal(size=(n, d))
+    X[:, 0] *= 1000.0  # one huge-valued dimension, as in early layers
+    ang = rng.uniform(0, 360, n)
+    th = np.deg2rad(ang)
+    X[:, 1:3] += np.c_[np.sin(th), np.cos(th)]
+    t = Target("direction_deg", "circular", np.c_[np.sin(th), np.cos(th)], ang)
+    tr, te = np.arange(90), np.arange(90, n)
+    g = np.arange(90) % 5
+    a, _, _ = fit_predict(X[tr], t, tr, X[te], g, solver="adamw", epochs=20)
+    b, _, _ = fit_predict(X[tr], t, tr, X[te], g, solver="adamw", epochs=20, standardize=False)
+    assert a.shape == b.shape and not np.allclose(a, b)

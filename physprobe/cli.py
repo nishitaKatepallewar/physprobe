@@ -46,13 +46,17 @@ def _load_enc(a):
 
 
 def _fit_kw(a):
-    return {"solver": a.solver, "epochs": a.epochs, "device": a.probe_device}
+    return {"solver": a.solver, "epochs": a.epochs, "device": a.probe_device,
+            "standardize": not getattr(a, "no_standardize", False)}
 
 
 def _add_probe_args(p):
     p.add_argument("--solver", default="adamw", choices=["adamw", "ridge"],
                    help="adamw = paper's 20-config sweep; ridge = fast closed form")
     p.add_argument("--epochs", type=int, default=100)
+    p.add_argument("--no-standardize", action="store_true",
+                   help="train on raw activations instead of z-scored ones (the paper does not "
+                        "say which it uses)")
     p.add_argument("--probe-device", default="cpu")
     p.add_argument("--group", default=None, help="label column that defines CV groups")
 
