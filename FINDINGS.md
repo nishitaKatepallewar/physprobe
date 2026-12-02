@@ -390,8 +390,24 @@ itself is not yet established.
   preprocessing, probe details, or an error in this repository. Two candidates are now less
   likely: the early signal does not depend on speed or input resolution here, and the same
   pipeline reproduces the paper's IntPhys emergence on the paper's own videos (with paired
-  scoring). Rendering the datasets with Kubric would test the renderer directly
-  (`scripts/kubric_ball.py`, [docs/KUBRIC.md](docs/KUBRIC.md)).
+  scoring).
+- **Kubric, layer numbering and probe training do not account for it.** The velocity set was
+  re-rendered with Kubric following the paper's App. A.1.2 (`scripts/kubric_ball.py`,
+  [docs/KUBRIC.md](docs/KUBRIC.md); unstated settings such as the camera lens, colours and
+  light are recorded with the renders). With this repository's layer numbering (layer 0 = output
+  of the first block), direction R² at layer 0 is 0.85 on Kubric videos against 0.83 on this
+  repository's renderer, so the renderer makes no difference. With the numbering of Hugging
+  Face's `hidden_states` (layer 0 = patch embedding), layer 0 drops to 0.21 (ridge) or 0.17 (the
+  paper's AdamW sweep), close to the paper's 0.22, but speed at layer 0 drops too (0.31 and
+  0.26, against about 0.85 in the paper), and from layer 1 direction is high again (0.80–0.85
+  at layer 1, 0.90–0.93 at layer 3). Training the AdamW sweep on unstandardised activations
+  gives the closest curve (direction 0.62–0.94 at layers 1–7, speed 0.81–0.96), still above the
+  paper's direction values (0.33–0.67) and without its jump at layer 8. No combination tried
+  reproduces the paper's low, jagged stretch at layers 1–7 followed by the jump at layer 8
+  ([table](docs/results/kubric_direction_speed_layers0-8.csv); the paper's values are read off
+  its figure). The cause is most likely a detail of the paper's pipeline that its text does not
+  state (probe training length and batch, target encoding, preprocessing, or what its layer 0
+  is); this is a question for the authors, not evidence that the paper's curve is wrong.
 - **The published version of the paper** (ICML 2026, PMLR 306) describes the ball datasets as
   the preprint does, again without camera intrinsics, materials or lighting values. Read from
   its figures (approximate): direction R² at layer 0 is about 0.22 (Fig. 2c) and 0.26 (Fig. 18a,
