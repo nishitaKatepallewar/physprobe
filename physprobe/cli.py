@@ -578,6 +578,30 @@ def cmd_ring_compare(a):
         print(f"-> {out}")
 
 
+def cmd_pez(a):
+    from . import pez
+    rows = []
+    for d in a.probe:
+        f = Path(d) / "probe_summary.csv" if Path(d).is_dir() else Path(d)
+        summ = pd.read_csv(f)
+        for t in (a.target or sorted(summ.target.unique())):
+            r = pez.from_summary(summ, t, a.column)
+            r["run"] = str(d)
+            rows.append(r)
+            ok = lambda b: "yes" if b else "no"
+            if not np.isfinite(r.get("fit_r2", np.nan)):
+                print(f"{d}  {t}: sigmoid fit failed")
+                continue
+            print(f"{d}  {t} ({r['column']}): layer 0 {r['first']:.2f}, peak {r['peak']:.2f}, "
+                  f"inflection at {r['inflection_frac']:.0%} depth (layer {r['inflection_layer']:.1f}), "
+                  f"fit R2 {r['fit_r2']:.3f} | fit>0.9 {ok(r['c1_fit'])}, inflection<=50% "
+                  f"{ok(r['c2_inflection'])}, magnitude {ok(r['c3_magnitude'])} -> "
+                  f"{'PEZ' if r['pez'] else 'no PEZ'}")
+    if a.out:
+        pd.DataFrame(rows).to_csv(a.out, index=False)
+        print(f"-> {a.out}")
+
+
 def cmd_disturb_figure(a):
     from . import disturb
     from .datasets import VideoDataset
@@ -1075,6 +1099,14 @@ def main(argv=None):
     p.add_argument("--harmonics", type=int, default=2)
     p.add_argument("--out", default=None, help="CSV to write")
     p.set_defaults(fn=cmd_ring_compare)
+
+    p = sub.add_parser("pez", help="the paper's formal emergence-zone test (sigmoid fit, App. D.2) "
+                                   "on probe results")
+    p.add_argument("--probe", nargs="+", required=True, help="probe output folders or probe_summary.csv files")
+    p.add_argument("--target", nargs="*", default=None, help="targets to test (default: all)")
+    p.add_argument("--column", default=None, help="metric column (default: paired accuracy, accuracy, or R2)")
+    p.add_argument("--out", default=None, help="CSV to write")
+    p.set_defaults(fn=cmd_pez)
 
     p = sub.add_parser("disturb-figure", help="picture of a disturb run: predicted directions before "
                                               "and after the steer")
