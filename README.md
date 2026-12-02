@@ -158,6 +158,7 @@ keep each tubelet intact).
 **External videos**: a CSV with a `path` column (video file, frame folder or `.npy`) and label
 columns: `make-folder --csv videos.csv --out data/mine --target angle:circular hit:binary --group clip`.
 **IntPhys**: `make-intphys --root <dev folder> --out data/intphys`.
+**Kubric**: the paper's own renderer, for the ball datasets; see [docs/KUBRIC.md](docs/KUBRIC.md).
 
 ## Commands
 
@@ -171,6 +172,7 @@ columns: `make-folder --csv videos.csv --out data/mine --target angle:circular h
 | `steer` | subspace and difference-of-means steering (`--strict`, `--propagate`) |
 | `disturb` | edit one layer, run the rest of the encoder and the predictor, compare the predicted future with real futures (`--method mean/ring/subspace`, `--sizes`, `--ring-from`) |
 | `disturb-recheck` | re-read a disturb run: linear and nearest-neighbour readers, flips, the current decision rule |
+| `pez` | the paper's formal emergence-zone test (sigmoid fit, App. D.2) on probe results |
 | `ring-compare` | does one direction ring describe two activation sets (e.g. ordinary and stepped videos)? |
 | `ablate` | attention ablations (`--layers`, `--conditions`, `--combine`); resumes finished conditions |
 | `attn`, `patch` | attention distance; per-patch and attentive probes |

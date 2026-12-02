@@ -1,7 +1,8 @@
 # Findings: physical variables in V-JEPA 2-L
 
 An independent, partial replication of Joseph et al. (2026), *Interpreting Physics in Video World
-Models* ([arXiv:2602.07050](https://arxiv.org/abs/2602.07050)), with additional control
+Models* ([arXiv:2602.07050](https://arxiv.org/abs/2602.07050); published at ICML 2026,
+[PMLR 306](https://proceedings.mlr.press/v306/joseph26a.html)), with additional control
 experiments. The code and stimuli are this repository's own, not the original authors'.
 Model: V-JEPA 2 ViT-L (`facebook/vjepa2-vitl-fpc64-256`), 16 frames at 224 × 224.
 Numbers: [`docs/results/`](docs/results/README.md). Figures: `python docs/make_figures.py`.
@@ -389,7 +390,18 @@ itself is not yet established.
   preprocessing, probe details, or an error in this repository. Two candidates are now less
   likely: the early signal does not depend on speed or input resolution here, and the same
   pipeline reproduces the paper's IntPhys emergence on the paper's own videos (with paired
-  scoring). Rendering a few scenes with Kubric would test the renderer directly.
+  scoring). Rendering the datasets with Kubric would test the renderer directly
+  (`scripts/kubric_ball.py`, [docs/KUBRIC.md](docs/KUBRIC.md)).
+- **The published version of the paper** (ICML 2026, PMLR 306) describes the ball datasets as
+  the preprint does, again without camera intrinsics, materials or lighting values. Read from
+  its figures (approximate): direction R² at layer 0 is about 0.22 (Fig. 2c) and 0.26 (Fig. 18a,
+  mean-pooled), but about 0.70 for probes trained and tested on one half of the frame (Fig. 18b,
+  in-distribution), so the paper's own layer-0 value depends on the probe. The input
+  resolution is given as 256 × 256 in App. D.4 and 224 × 224 in App. C.6. Its formal emergence
+  criterion (App. D.2: sigmoid fit R² > 0.9, inflection at ≤ 50% of depth, peak R² ≥ 0.1) is
+  also met by this repository's ordinary-video direction curve, whose fitted inflection lies
+  before layer 0; the difference from the paper is the rise from layer 0 (0.17 here, about
+  0.73 in Fig. 2c), not the criterion. `physprobe pez` reports both.
 - **Single runs.** No repeated seeds or resampled splits. Fold standard deviations are in the
   copied tables (typically 0.003–0.06).
 - **Some numbers are transcribed by hand** from printed command output rather than copied from
