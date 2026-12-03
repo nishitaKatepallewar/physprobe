@@ -160,6 +160,8 @@ tubelet).
 def page_overview():
     st.title("physprobe")
     st.markdown(CONTEXT)
+    st.markdown("**Start with the Experiments section in the sidebar**: one page per experiment, each with "
+                "the question, an interactive chart and the answer. *Explore the runs* opens the raw results.")
     with st.expander("Definitions: stimuli, probes, shapes, ablations"):
         st.markdown(DEFINITIONS)
     f = found()
@@ -631,14 +633,27 @@ def page_datasets():
 
 # ---------------------------------------------------------------- navigation
 
-pages = [st.Page(page_overview, title="Overview", default=True),
-         st.Page(page_shapes, title="Shape explorer", url_path="shapes"),
-         st.Page(page_probes, title="Probes", url_path="probes"),
-         st.Page(page_ablations, title="Attention ablations", url_path="ablations"),
-         st.Page(page_attention, title="Attention distance", url_path="attention"),
-         st.Page(page_steering, title="Steering and prediction", url_path="steering"),
-         st.Page(page_datasets, title="Datasets", url_path="datasets")]
-nav = st.navigation(pages)
+from physprobe.gui import experiments as X
+
+
+def _exp_page(fn):
+    def page():
+        fn(st)
+    page.__name__ = f"exp_{fn.__name__}"
+    return page
+
+
+pages = {
+    "": [st.Page(page_overview, title="Overview", default=True)],
+    "Experiments": [st.Page(_exp_page(fn), title=title, url_path=f"exp-{slug}") for slug, title, fn in X.PAGES],
+    "Explore the runs": [st.Page(page_shapes, title="Shape explorer", url_path="shapes"),
+                         st.Page(page_probes, title="Probes", url_path="probes"),
+                         st.Page(page_ablations, title="Attention ablations", url_path="ablations"),
+                         st.Page(page_attention, title="Attention distance", url_path="attention"),
+                         st.Page(page_steering, title="Steering and prediction", url_path="steering"),
+                         st.Page(page_datasets, title="Datasets", url_path="datasets")],
+}
+nav = st.navigation(pages, expanded=True)
 st.sidebar.markdown(f"[Code on GitHub]({REPO}) · [Findings]({REPO}/blob/main/FINDINGS.md) · "
                     "[Paper](https://arxiv.org/abs/2602.07050)")
 nav.run()

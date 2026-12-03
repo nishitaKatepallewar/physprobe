@@ -1,11 +1,11 @@
 {
   "format": "physprobe-bundle",
   "version": 1,
-  "created": "2026-11-28 18:56:00",
+  "created": "2026-12-03 21:03:51",
   "source": "runs",
-  "activation_sets": 26,
-  "shapes": 49,
-  "probe_runs": 49,
+  "activation_sets": 37,
+  "shapes": 70,
+  "probe_runs": 59,
   "ablation_runs": 6,
   "steering_runs": 19
 }

@@ -77,6 +77,17 @@ here, not errors in the paper.
    Readouts of the predicted future can mislead: on stepped videos
    at layer 14 a linear reader read the steered predictions as 32° from the target while the
    predictions moved away from the target video's future. See Results 7.
+10. **Learned, and general only from about layer 8.** With random weights, direction on Kubric
+   stepped videos stays at R² 0.20–0.22 at every layer (0.92 at layer 8 when trained), and
+   IntPhys paired accuracy stays at 0.50. On ordinary Kubric videos, a probe fitted on the
+   original videos reads direction from the same videos rotated by 90° from layer 3 on (mean R²
+   0.80 at layers 3–7, 0.95 at layers 8–17), but from videos rotated by 45° only from layer 8 on
+   (0.13 at layers 3–7, 0.79 at layers 8–17); neither rotation transfers at layers 0–2. A
+   rotation of 45° turns straight motion into diagonal motion on the 16 × 16 patch grid, and
+   both rotations turn the lighting. One reading: the direction code is tied to the image at
+   layers 0–2, to the orientation of the patch grid at layers 3–7, and general from about layer
+   8, where angles between the trained ones (22.5° off) are also read (mean R² 0.85 at layers
+   8–17). See Results 8.
 
 All results come from single runs (one seed, one cross-validation split per fold).
 
@@ -308,6 +319,8 @@ scenes across folds pushes accuracy below chance, because a video's near-identic
 opposite label is then in the training set; leakage of that kind does not explain the paper's
 higher numbers. A logistic probe with fixed regularisation gives the same paired curve within 0.03 from layer 8
 on and within 0.06 at layers 5–7 (`docs/results/intphys_scoring_check.csv`).
+With random weights the same probes give 0.50 at every layer, per video and paired
+(`docs/results/random_weights_kubric_intphys.csv`).
 
 ### 7. Does the predictor use direction?
 
@@ -374,6 +387,48 @@ Numbers: [`docs/results/steering_through_predictor.csv`](docs/results/steering_t
 (transcribed). An interpretation consistent with these results, not tested directly: on ordinary
 videos the steerable direction code relies on motion within tokens; but the ordinary-video effect
 itself is not yet established.
+
+### 8. Random weights and rotated videos
+
+Two questions from review: does the direction signal that appears at layer 8 also appear in an
+untrained network, and what happens when the videos are rotated?
+
+| Direction R² | layer 0 | layer 8 | layer 12 | layer 23 |
+|---|---|---|---|---|
+| Kubric stepped, pretrained | 0.22 | 0.92 | 0.98 | 0.98 |
+| Kubric stepped, random weights | 0.20 | 0.21 | 0.21 | 0.22 |
+
+The rise on stepped videos is learned; the trained network's layer-0 value equals the untrained
+one's. On this renderer an untrained network gives about 0.2 rather than the 0.00 of this
+repository's own renderer.
+
+Rotation: `rotate` copies the ordinary Kubric velocity set with every frame rotated (labels
+shifted to match); `probe-transfer` fits a ridge probe on all original videos and tests it on all
+rotated ones, layer by layer.
+
+| Mean R² on rotated videos (ordinary Kubric) | layers 0–2 | layers 3–7 | layers 8–17 |
+|---|---|---|---|
+| rotated 90° | 0.00 | 0.80 | 0.95 |
+| rotated 45° | 0.15 | 0.13 | 0.79 |
+| rotated 22.5° (angles not trained on) | 0.69 | 0.14 | 0.85 |
+
+R² is clipped at −1 before averaging. Per-layer values swing (for example 0.64 at layer 10 and
+−0.76 at layer 6 for 45°), so stage boundaries are approximate; per-layer values and angular
+errors are in `docs/results/rotation_transfer.csv`. On stepped videos, transfer fails at layers
+0–10 for 45° and 22.5° and is good only at layers 13–16 (R² 0.67–0.91).
+
+A 90° rotation keeps straight motion straight on the patch grid; 45° turns it diagonal; both
+turn the lighting, shadows and floor gradient. Transfer at layers 3–7 under 90° but not 45°
+therefore points to the grid's orientation rather than to lighting. At layers 0–2 even 90°
+fails, so the code there is tied to the image in a way these tests do not separate (lighting,
+appearance, or a pixel-exact pattern). From layer 8 both rotations transfer, and in-between
+angles are read with errors of 5–14° at many layers (snapping to the nearest trained angle
+would give about 22°), consistent with a smooth, ring-like code.
+
+This is consistent with the paper's account in one sense: a direction code that generalises
+across rotations appears at about its emergence zone, while a local, grid-tied one is readable
+earlier. It is one model, one synthetic set and single linear probes; the per-layer variability
+is large.
 
 ## Limitations and open questions
 

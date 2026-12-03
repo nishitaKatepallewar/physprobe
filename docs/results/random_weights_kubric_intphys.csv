@@ -1,0 +1,6 @@
+set,weights,target,metric,L0,L8,L12,L23,peak
+kubric stepped,random,direction_deg,r2 (ridge),0.20,0.21,0.21,0.22,0.22
+kubric stepped,random,speed,r2 (ridge),0.27,0.27,0.27,0.27,0.28
+kubric stepped,pretrained,direction_deg,r2 (ridge),0.22,0.92,0.98,0.98,0.99
+intphys dev (all blocks),random,possible,accuracy (AdamW sweep),0.50,0.50,0.50,0.50,0.51
+intphys dev (all blocks),random,possible,paired accuracy (AdamW sweep),0.50,0.50,0.50,0.50,0.51
