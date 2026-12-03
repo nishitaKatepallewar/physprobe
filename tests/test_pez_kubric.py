@@ -113,3 +113,42 @@ def test_motion_blur_smears_the_ball_along_its_path():
     wb = b.any(0).sum()
     hs, hb = a.any(1).sum(), b.any(1).sum()
     assert wb > ws and abs(hb - hs) <= 1   # longer along x (the motion), same height
+
+
+def test_rotate_labels_and_frames(tmp_path):
+    from PIL import Image
+    from physprobe import rotate, stimuli
+    from physprobe.datasets import VideoDataset, write_folder
+    rows = []
+    for i, d in enumerate([0, 90]):
+        v = stimuli.render_row("velocity", {"direction_deg": d, "speed": 4, "start_x": 0.0, "start_y": 0.0},
+                               4, 64, "plain")
+        f = tmp_path / "src" / f"v{i}"
+        f.mkdir(parents=True)
+        for t, im in enumerate(v):
+            Image.fromarray(im).save(f / f"rgba_{t:05d}.png")
+        rows.append({"path": str(f), "direction_deg": d, "vx": float(np.cos(np.deg2rad(d))),
+                     "vy": float(np.sin(np.deg2rad(d))), "start_id": i})
+    write_folder(tmp_path / "src_ds", pd.DataFrame(rows), {"direction_deg": "circular"}, "start_id", frames=4)
+    out = rotate.rotate_folder(tmp_path / "src_ds", tmp_path / "rot", 90, progress=False)
+    lab = VideoDataset(tmp_path / "rot").labels
+    assert list(lab.direction_deg) == [90.0, 180.0]
+    np.testing.assert_allclose(lab[["vx", "vy"]].to_numpy(), [[0, 1], [-1, 0]], atol=1e-9)
+    # the ball moving right (0 deg) now moves up the image after a 90 deg rotation
+    fr = [np.asarray(Image.open(p)).astype(float) for p in sorted(Path(lab.path[0]).glob("*.png"))]
+    bg = fr[0][1, 1]
+    ys = [np.mean(np.where(np.abs(f - bg).sum(-1) > 30)[0]) for f in (fr[0], fr[-1])]
+    assert ys[1] < ys[0]
+    assert len(out) == 2
+
+
+def test_probe_transfer_command(tmp_path):
+    main(["make", "velocity", "--out", str(tmp_path / "data"), "--grid", "direction_deg=0,90,180,270",
+          "speed=2,4", "--n-starts", "2"])
+    main(["extract", "--data", str(tmp_path / "data"), "--out", str(tmp_path / "acts"), "--random-init",
+          "--tiny", "--res", "64", "--device", "cpu"])
+    main(["probe-transfer", "--train", str(tmp_path / "acts"), "--test", str(tmp_path / "acts"),
+          "--target", "direction_deg:circular", "--solver", "ridge", "--layers", "0,1",
+          "--out", str(tmp_path / "t.csv")])
+    df = pd.read_csv(tmp_path / "t.csv")
+    assert list(df.layer) == [0, 1] and {"r2", "circ_mae_deg", "mean_signed_err_deg"} <= set(df.columns)

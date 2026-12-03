@@ -606,6 +606,30 @@ def cmd_pez(a):
         print(f"-> {a.out}")
 
 
+def cmd_rotate(a):
+    from . import rotate
+    ds = rotate.rotate_folder(a.data, a.out, a.deg, a.col)
+    print(f"{len(ds)} videos rotated by {a.deg:g} deg -> {a.out} ({a.col} shifted by {a.deg:g})")
+
+
+def cmd_probe_transfer(a):
+    from . import rotate
+    from .extract import ActivationCache, parse_layers
+    A, B = ActivationCache(a.train), ActivationCache(a.test)
+    col, kind = a.target.rsplit(":", 1)
+    layers = parse_layers(a.layers, A.n_layers) if a.layers else None
+    df = rotate.transfer(A, B, col, kind, layers, **_fit_kw(a))
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out, index=False)
+    print(f"probe fitted on {a.train}, tested on {a.test} ({col}):")
+    for _, r in df.iterrows():
+        extra = (f"  angular error {r.circ_mae_deg:5.1f} deg, mean signed error {r.mean_signed_err_deg:+6.1f} deg"
+                 if "circ_mae_deg" in r else "")
+        print(f"  layer {int(r.layer):2d}: R2 {r.r2:5.2f}{extra}")
+    print(f"-> {out}")
+
+
 def cmd_disturb_figure(a):
     from . import disturb
     from .datasets import VideoDataset
@@ -1116,6 +1140,23 @@ def main(argv=None):
     p.add_argument("--column", default=None, help="metric column (default: paired accuracy, accuracy, or R2)")
     p.add_argument("--out", default=None, help="CSV to write")
     p.set_defaults(fn=cmd_pez)
+
+    p = sub.add_parser("rotate", help="copy a frame-folder dataset with every frame rotated "
+                                      "(direction labels shifted to match)")
+    p.add_argument("--data", required=True, help="frame-folder dataset (make-folder)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--deg", type=float, required=True, help="counter-clockwise rotation in degrees")
+    p.add_argument("--col", default="direction_deg", help="direction label to shift")
+    p.set_defaults(fn=cmd_rotate)
+
+    p = sub.add_parser("probe-transfer", help="fit a probe on one activation cache, test it on another")
+    p.add_argument("--train", required=True)
+    p.add_argument("--test", required=True)
+    p.add_argument("--target", required=True, help="COLUMN:KIND, e.g. direction_deg:circular")
+    p.add_argument("--layers", default=None)
+    p.add_argument("--out", required=True, help="CSV to write")
+    _add_probe_args(p)
+    p.set_defaults(fn=cmd_probe_transfer)
 
     p = sub.add_parser("disturb-figure", help="picture of a disturb run: predicted directions before "
                                               "and after the steer")
