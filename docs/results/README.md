@@ -39,6 +39,8 @@ Two kinds of file:
 | `stepped24_probe_r2.csv` | `probe` on `velocity_stepped` with 24 directions (layers 0, 8, 12, 23) |
 | `stepped24_manifold_direction.csv`, `velocity_stepped_manifold_direction.csv` | `manifold --by direction_deg` |
 | `kubric_direction_speed_layers0-8.csv` | `probe` on the Kubric velocity set (392 videos) with each layer numbering and probe, beside the paper's Fig. 2c read off the figure |
+| `rotation_transfer.csv` | `probe-transfer`: ridge probe fitted on the Kubric velocity set (ordinary or stepped), tested on the same videos rotated by 90, 45 or 22.5 degrees; R² (clipped at -1) and angular error per layer |
+| `random_weights_kubric_intphys.csv` | probes on a randomly initialised V-JEPA 2-L: Kubric stepped velocity set and the IntPhys dev set |
 | `steering_through_predictor.csv` | `disturb` and `disturb-recheck`, layer 8 unless stated (Results 7) |
 | `velocity_stepped_dimension.csv` | `subspace` on `velocity_stepped` |
 | `steering_curves.csv` | `steer --strict` on `velocity` (layer 8) and `velocity_stepped` (layer 10) |
