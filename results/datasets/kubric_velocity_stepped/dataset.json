@@ -1,0 +1,12 @@
+{
+  "type": "folder",
+  "frames": 16,
+  "sampling": "uniform",
+  "stride": 1,
+  "targets": {
+    "direction_deg": "circular",
+    "speed": "scalar",
+    "vx,vy": "vector"
+  },
+  "group": "start_id"
+}
