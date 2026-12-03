@@ -45,16 +45,26 @@ def parse_layers(spec: str | None, n_layers: int) -> tuple:
 def extract(ds: VideoDataset, enc: Encoder, out: str | Path, batch_size: int = 8,
             frames: int | None = None, patch_layers=(), time_layers=(), fc1_layers=(),
             fc2_layers=(), attn_edit: AttnEdit | None = None, attn_stats: bool = False,
-            limit: int | None = None, progress: bool = True) -> "ActivationCache":
+            limit: int | None = None, progress: bool = True,
+            indexing: str = "blocks") -> "ActivationCache":
+    """indexing: "blocks" (default) stores layer i = output of transformer block i, so layer 0
+    has been through one block; "paper" stores layer 0 = the patch embedding (input to the
+    first block) and layer i = output of block i - 1, the convention of Hugging Face's
+    output_hidden_states truncated to n_layers entries. The patch embedding is saved as
+    embed.npy either way. Patch, time and MLP layer lists always index blocks."""
+    if indexing not in ("blocks", "paper"):
+        raise ValueError("indexing must be 'blocks' or 'paper'")
     from .models import Capture
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     N = len(ds) if limit is None else min(limit, len(ds))
     T = frames or ds.meta.get("frames", 16)
-    cap = Capture(True, tuple(patch_layers), tuple(time_layers), tuple(fc1_layers), tuple(fc2_layers))
+    cap = Capture(True, tuple(patch_layers), tuple(time_layers), tuple(fc1_layers), tuple(fc2_layers),
+                  embed=True)
     Tt, G, _ = enc.grid(T)
     L, d = enc.n_layers, enc.d_model
-    mm = {"pooled": open_memmap(out / "pooled.npy", "w+", np.float32, (N, L, d))}
+    mm = {"pooled": open_memmap(out / "pooled.npy", "w+", np.float32, (N, L, d)),
+          "embed": open_memmap(out / "embed.npy", "w+", np.float32, (N, d))}
     for l in cap.patch_layers:
         mm[f"patch_L{l}"] = open_memmap(out / f"patch_L{l}.npy", "w+", np.float16, (N, G * G, d))
     for l in cap.time_layers:
@@ -74,6 +84,8 @@ def extract(ds: VideoDataset, enc: Encoder, out: str | Path, batch_size: int = 8
         idx = range(s, min(s + batch_size, N))
         vids = np.stack([ds.get(i, T) for i in idx])
         r = enc.run(vids, cap, attn_edit=attn_edit, attn_stats=attn_stats)
+        if indexing == "paper":
+            r["pooled"] = np.concatenate([r["embed"][:, None], r["pooled"][:, :L - 1]], 1)
         for k, arr in mm.items():
             arr[s:s + len(idx)] = r[k]
         if attn_stats:
@@ -88,7 +100,7 @@ def extract(ds: VideoDataset, enc: Encoder, out: str | Path, batch_size: int = 8
             "n_layers": L, "d_model": d, "d_mlp": enc.d_mlp, "n_heads": enc.n_heads,
             "grid": [Tt, G, G], "patch_layers": list(cap.patch_layers),
             "time_layers": list(cap.time_layers), "fc1_layers": list(cap.fc1_layers),
-            "fc2_layers": list(cap.fc2_layers),
+            "fc2_layers": list(cap.fc2_layers), "indexing": indexing,
             "attn_edit": asdict(attn_edit) if attn_edit else None,
             "dataset": str(ds.root), "dataset_meta": ds.meta}
     (out / "meta.json").write_text(json.dumps(meta, indent=2))

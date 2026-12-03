@@ -46,13 +46,17 @@ def _load_enc(a):
 
 
 def _fit_kw(a):
-    return {"solver": a.solver, "epochs": a.epochs, "device": a.probe_device}
+    return {"solver": a.solver, "epochs": a.epochs, "device": a.probe_device,
+            "standardize": not getattr(a, "no_standardize", False)}
 
 
 def _add_probe_args(p):
     p.add_argument("--solver", default="adamw", choices=["adamw", "ridge"],
                    help="adamw = paper's 20-config sweep; ridge = fast closed form")
     p.add_argument("--epochs", type=int, default=100)
+    p.add_argument("--no-standardize", action="store_true",
+                   help="train on raw activations instead of z-scored ones (the paper does not "
+                        "say which it uses)")
     p.add_argument("--probe-device", default="cpu")
     p.add_argument("--group", default=None, help="label column that defines CV groups")
 
@@ -81,7 +85,7 @@ def cmd_make(a):
         k, v = g.split("=", 1)
         grid[k] = stimuli.parse_levels(v)
     ds = datasets.write_synthetic(a.out, a.family, grid, a.n_starts, a.seed, a.frames, a.render_res,
-                                  a.floor, a.view_m, a.plugin)
+                                  a.floor, a.view_m, a.plugin, blur=a.blur)
     print(f"{a.family}: {len(ds)} videos -> {a.out}/manifest.csv (frames are rendered on demand)")
     if not a.no_preview:
         datasets.write_contact_sheet(ds, Path(a.out) / "preview.png")
@@ -134,7 +138,7 @@ def cmd_extract(a):
                         a.ablate_combine)
     c = extract(ds, enc, a.out, a.batch_size, a.frames, parse_layers(a.patch_layers, L),
                 parse_layers(a.time_layers, L), parse_layers(a.fc1_layers, L),
-                parse_layers(a.fc2_layers, L), edit, a.attn_stats, a.limit)
+                parse_layers(a.fc2_layers, L), edit, a.attn_stats, a.limit, indexing=a.indexing)
     print(f"activations: {c.pooled.shape} (videos, layers, dim) -> {a.out}")
 
 
@@ -578,6 +582,30 @@ def cmd_ring_compare(a):
         print(f"-> {out}")
 
 
+def cmd_pez(a):
+    from . import pez
+    rows = []
+    for d in a.probe:
+        f = Path(d) / "probe_summary.csv" if Path(d).is_dir() else Path(d)
+        summ = pd.read_csv(f)
+        for t in (a.target or sorted(summ.target.unique())):
+            r = pez.from_summary(summ, t, a.column)
+            r["run"] = str(d)
+            rows.append(r)
+            ok = lambda b: "yes" if b else "no"
+            if not np.isfinite(r.get("fit_r2", np.nan)):
+                print(f"{d}  {t}: sigmoid fit failed")
+                continue
+            print(f"{d}  {t} ({r['column']}): layer 0 {r['first']:.2f}, peak {r['peak']:.2f}, "
+                  f"inflection at {r['inflection_frac']:.0%} depth (layer {r['inflection_layer']:.1f}), "
+                  f"fit R2 {r['fit_r2']:.3f} | fit>0.9 {ok(r['c1_fit'])}, inflection<=50% "
+                  f"{ok(r['c2_inflection'])}, magnitude {ok(r['c3_magnitude'])} -> "
+                  f"{'PEZ' if r['pez'] else 'no PEZ'}")
+    if a.out:
+        pd.DataFrame(rows).to_csv(a.out, index=False)
+        print(f"-> {a.out}")
+
+
 def cmd_disturb_figure(a):
     from . import disturb
     from .datasets import VideoDataset
@@ -934,6 +962,8 @@ def main(argv=None):
     p.add_argument("--render-res", type=int, default=256)
     p.add_argument("--floor", default="noise", choices=["noise", "plain", "checker"])
     p.add_argument("--view-m", type=float, default=8.0, help="side of the visible area in metres")
+    p.add_argument("--blur", type=float, default=0.0,
+                   help="motion blur: shutter open for this fraction of a frame interval (0 = none)")
     p.add_argument("--plugin", nargs="*", default=[], help="python files registering extra families")
     p.add_argument("--no-preview", action="store_true")
     p.set_defaults(fn=cmd_make)
@@ -973,6 +1003,9 @@ def main(argv=None):
     p.add_argument("--fc1-layers", default="none")
     p.add_argument("--fc2-layers", default="none")
     p.add_argument("--attn-stats", action="store_true", help="record per-head attention distance")
+    p.add_argument("--indexing", default="blocks", choices=["blocks", "paper"],
+                   help="blocks: layer i = output of block i; paper: layer 0 = patch embedding, "
+                        "layer i = output of block i-1 (Hugging Face hidden_states)")
     p.add_argument("--ablate-layers", default=None)
     p.add_argument("--ablate-spatial", type=float, default=None)
     p.add_argument("--ablate-temporal", type=int, default=None)
@@ -1075,6 +1108,14 @@ def main(argv=None):
     p.add_argument("--harmonics", type=int, default=2)
     p.add_argument("--out", default=None, help="CSV to write")
     p.set_defaults(fn=cmd_ring_compare)
+
+    p = sub.add_parser("pez", help="the paper's formal emergence-zone test (sigmoid fit, App. D.2) "
+                                   "on probe results")
+    p.add_argument("--probe", nargs="+", required=True, help="probe output folders or probe_summary.csv files")
+    p.add_argument("--target", nargs="*", default=None, help="targets to test (default: all)")
+    p.add_argument("--column", default=None, help="metric column (default: paired accuracy, accuracy, or R2)")
+    p.add_argument("--out", default=None, help="CSV to write")
+    p.set_defaults(fn=cmd_pez)
 
     p = sub.add_parser("disturb-figure", help="picture of a disturb run: predicted directions before "
                                               "and after the steer")

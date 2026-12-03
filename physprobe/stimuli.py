@@ -55,6 +55,7 @@ class Scene:
     floor: str = "noise"  # noise | plain | checker
     floor_seed: int = 0
     view_m: float = VIEW_M
+    blur: float = 0.0  # shutter open for this fraction of a frame interval (0 = still images)
 
 
 _FLOOR_CACHE: dict = {}
@@ -126,20 +127,39 @@ def _draw_disc(img, cx, cy, r, color, shade=True):
     patch[:] = patch * (1 - alpha[..., None]) + np.clip(rgb, 0, 1) * alpha[..., None]
 
 
-def render(scene: Scene, T: int, res: int = 256) -> np.ndarray:
-    """Render a scene to uint8 [T, res, res, 3]."""
+def _pos_at(pos: np.ndarray, t: float) -> np.ndarray:
+    """Position at fractional frame t, linear between frames (extrapolated at the ends)."""
+    T = len(pos)
+    if T == 1:
+        return pos[0]
+    i = int(np.clip(np.floor(t), 0, T - 2))
+    return pos[i] + (t - i) * (pos[i + 1] - pos[i])
+
+
+def render(scene: Scene, T: int, res: int = 256, blur_samples: int = 16) -> np.ndarray:
+    """Render a scene to uint8 [T, res, res, 3].
+
+    scene.blur > 0 adds motion blur: each frame averages `blur_samples` renders with the
+    shutter centred on the frame and open for `blur` of a frame interval, balls placed by
+    linear interpolation between frame positions. Meant for smoothly moving balls; across a
+    jump (e.g. the stepped family) interpolation would blur over the jump."""
     ppm = res / scene.view_m  # pixels per metre
     floor = _floor(res, scene.floor, scene.floor_seed)
     out = np.empty((T, res, res, 3), dtype=np.uint8)
+    offs = (np.linspace(-0.5, 0.5, blur_samples) * scene.blur) if scene.blur > 0 else np.zeros(1)
     for t in range(T):
-        img = floor.copy()
-        for b in scene.balls:
-            if b.visible is not None and not bool(b.visible[t]):
-                continue
-            x, y = b.pos[t]
-            cx = (x / scene.view_m + 0.5) * res
-            cy = (0.5 - y / scene.view_m) * res
-            _draw_disc(img, cx, cy, _at(b.radius, t) * ppm, _at(b.color, t, 3))
+        acc = np.zeros_like(floor)
+        for du in offs:
+            img = floor.copy()
+            for b in scene.balls:
+                if b.visible is not None and not bool(b.visible[t]):
+                    continue
+                x, y = _pos_at(np.asarray(b.pos, np.float64), t + du) if du else b.pos[t]
+                cx = (x / scene.view_m + 0.5) * res
+                cy = (0.5 - y / scene.view_m) * res
+                _draw_disc(img, cx, cy, _at(b.radius, t) * ppm, _at(b.color, t, 3))
+            acc += img
+        img = acc / len(offs)
         for o in scene.occluders:
             x0, y0, x1, y1 = o.rect
             px0, px1 = sorted(((x0 / scene.view_m + 0.5) * res, (x1 / scene.view_m + 0.5) * res))
@@ -499,7 +519,7 @@ def make_manifest(family: str, grid_overrides: dict | None = None, n_starts: int
 
 
 def render_row(family: str, row: dict, T: int = 16, res: int = 256, floor: str = "noise",
-               view_m: float = VIEW_M) -> np.ndarray:
+               view_m: float = VIEW_M, blur: float = 0.0) -> np.ndarray:
     scene = FAMILIES[family].build(row, T)
-    scene.floor, scene.view_m = floor, view_m
+    scene.floor, scene.view_m, scene.blur = floor, view_m, blur
     return render(scene, T, res)

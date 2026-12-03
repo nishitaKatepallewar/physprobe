@@ -151,15 +151,22 @@ def _inner_split(groups, seed, frac=0.2):
 
 
 def fit_predict(Xtr, ttr: Target, tr_idx, Xte, groups_tr, solver="adamw", sweep=PAPER_SWEEP,
-                epochs=100, batch_size=64, device="cpu", seed=0):
+                epochs=100, batch_size=64, device="cpu", seed=0, standardize=True):
     """Fit on a training fold (with internal model selection); predict the test fold.
 
-    Returns (predictions [n_test, k], info dict, (W [d, k], b [k]) in z-scored space).
+    standardize: z-score the features with training-fold statistics (default). The paper
+    does not say whether it does; standardize=False trains on the raw activations.
+
+    Returns (predictions [n_test, k], info dict, (W [d, k], b [k]) in z-scored space, or in
+    raw space when standardize is False).
     """
     binary = ttr.kind == "binary"
     Y = ttr.Y[tr_idx]
-    sc = Scaler(Xtr)
-    Xs, Xt = sc(Xtr), sc(Xte)
+    if standardize:
+        sc = Scaler(Xtr)
+        Xs, Xt = sc(Xtr), sc(Xte)
+    else:
+        Xs, Xt = np.asarray(Xtr, np.float64), np.asarray(Xte, np.float64)
     ymu = np.zeros((1, Y.shape[1])) if binary else Y.mean(0, keepdims=True)
     ysd = np.ones((1, Y.shape[1])) if binary else Y.std(0, keepdims=True) + 1e-8
     Yn = (Y - ymu) / ysd

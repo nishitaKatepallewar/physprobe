@@ -1,7 +1,8 @@
 # Findings: physical variables in V-JEPA 2-L
 
 An independent, partial replication of Joseph et al. (2026), *Interpreting Physics in Video World
-Models* ([arXiv:2602.07050](https://arxiv.org/abs/2602.07050)), with additional control
+Models* ([arXiv:2602.07050](https://arxiv.org/abs/2602.07050); published at ICML 2026,
+[PMLR 306](https://proceedings.mlr.press/v306/joseph26a.html)), with additional control
 experiments. The code and stimuli are this repository's own, not the original authors'.
 Model: V-JEPA 2 ViT-L (`facebook/vjepa2-vitl-fpc64-256`), 16 frames at 224 × 224.
 Numbers: [`docs/results/`](docs/results/README.md). Figures: `python docs/make_figures.py`.
@@ -389,7 +390,48 @@ itself is not yet established.
   preprocessing, probe details, or an error in this repository. Two candidates are now less
   likely: the early signal does not depend on speed or input resolution here, and the same
   pipeline reproduces the paper's IntPhys emergence on the paper's own videos (with paired
-  scoring). Rendering a few scenes with Kubric would test the renderer directly.
+  scoring).
+- **Kubric, layer numbering and probe training do not account for it.** The velocity set was
+  re-rendered with Kubric following the paper's App. A.1.2 (`scripts/kubric_ball.py`,
+  [docs/KUBRIC.md](docs/KUBRIC.md); unstated settings such as the camera lens, colours and
+  light are recorded with the renders). With this repository's layer numbering (layer 0 = output
+  of the first block), direction R² at layer 0 is 0.85 on Kubric videos against 0.83 on this
+  repository's renderer, so the renderer makes no difference. With the numbering of Hugging
+  Face's `hidden_states` (layer 0 = patch embedding), layer 0 drops to 0.21 (ridge) or 0.17 (the
+  paper's AdamW sweep), close to the paper's 0.22, but speed at layer 0 drops too (0.31 and
+  0.26, against about 0.85 in the paper), and from layer 1 direction is high again (0.80–0.85
+  at layer 1, 0.90–0.93 at layer 3). Training the AdamW sweep on unstandardised activations
+  gives the closest curve (direction 0.62–0.94 at layers 1–7, speed 0.81–0.96), still above the
+  paper's direction values (0.33–0.67) and without its jump at layer 8. No combination tried
+  reproduces the paper's low, jagged stretch at layers 1–7 followed by the jump at layer 8
+  ([table](docs/results/kubric_direction_speed_layers0-8.csv); the paper's values are read off
+  its figure). The cause is most likely a detail of the paper's pipeline that its text does not
+  state (probe training length and batch, target encoding, preprocessing, or what its layer 0
+  is); this is a question for the authors, not evidence that the paper's curve is wrong.
+- **Kubric stepped videos come closest to the paper's direction curve.** With the ball held
+  still within each two-frame tubelet, direction R² on Kubric videos is 0.22, 0.23, 0.27, 0.32,
+  0.44, 0.55, 0.70, 0.84 and 0.92 at layers 0–8 (ridge; the AdamW sweep gives 0.19–0.90),
+  against the paper's 0.22, 0.33, 0.38, 0.53, 0.52, 0.67, 0.55, 0.50 and 0.95 read off Fig. 2c:
+  a mean absolute difference of about 0.13 per layer, against about 0.43 for ordinary Kubric
+  videos. The sigmoid inflection falls at 23–26% of depth (layers 5–6). Speed on stepped videos
+  matches the paper from layer 2 on (0.89–0.97 against 0.85–0.96) but not at layers 0–1
+  (0.21–0.41 against about 0.84). One possible reading, not tested: if the paper's pipeline
+  repeated or resampled frames when feeding 16-frame clips to the 64-frame model
+  (`vjepa2-vitl-fpc64-256`), each tubelet would contain no motion, as here. This would not by
+  itself explain the paper's early speed values. It is a question for the authors.
+- **Acceleration on Kubric videos matches the paper's claim** that acceleration is available
+  early: its magnitude is read with R² 0.88–0.91 at layer 0 (the paper shows about 0.78), and
+  its x and y components with 0.67–0.79.
+- **The published version of the paper** (ICML 2026, PMLR 306) describes the ball datasets as
+  the preprint does, again without camera intrinsics, materials or lighting values. Read from
+  its figures (approximate): direction R² at layer 0 is about 0.22 (Fig. 2c) and 0.26 (Fig. 18a,
+  mean-pooled), but about 0.70 for probes trained and tested on one half of the frame (Fig. 18b,
+  in-distribution), so the paper's own layer-0 value depends on the probe. The input
+  resolution is given as 256 × 256 in App. D.4 and 224 × 224 in App. C.6. Its formal emergence
+  criterion (App. D.2: sigmoid fit R² > 0.9, inflection at ≤ 50% of depth, peak R² ≥ 0.1) is
+  also met by this repository's ordinary-video direction curve, whose fitted inflection lies
+  before layer 0; the difference from the paper is the rise from layer 0 (0.17 here, about
+  0.73 in Fig. 2c), not the criterion. `physprobe pez` reports both.
 - **Single runs.** No repeated seeds or resampled splits. Fold standard deviations are in the
   copied tables (typically 0.003–0.06).
 - **Some numbers are transcribed by hand** from printed command output rather than copied from

@@ -66,7 +66,8 @@ class VideoDataset:
         if self.kind == "synthetic":
             m = self.meta
             return stimuli.render_row(m["family"], row, T or m["frames"], m["render_res"],
-                                      m.get("floor", "noise"), m.get("view_m", stimuli.VIEW_M))
+                                      m.get("floor", "noise"), m.get("view_m", stimuli.VIEW_M),
+                                      m.get("blur", 0.0))
         p = Path(row["path"])
         if not p.is_absolute():
             p = self.root / p
@@ -126,14 +127,14 @@ def load_frames(path: Path, T: int, sampling: str = "uniform", stride: int = 1) 
 
 def write_synthetic(out: str | Path, family: str, grid_overrides=None, n_starts=None, seed=0,
                     frames=16, render_res=256, floor="noise", view_m=stimuli.VIEW_M,
-                    plugins=()) -> VideoDataset:
+                    plugins=(), blur=0.0) -> VideoDataset:
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     fam = stimuli.FAMILIES[family]
     df = stimuli.make_manifest(family, grid_overrides, n_starts, seed)
     df.to_csv(out / "manifest.csv", index=False)
     meta = {"type": "synthetic", "family": family, "frames": frames, "render_res": render_res,
-            "floor": floor, "view_m": view_m, "fps": stimuli.FPS, "seed": seed,
+            "floor": floor, "view_m": view_m, "blur": blur, "fps": stimuli.FPS, "seed": seed,
             "targets": fam.targets, "group": fam.group,
             "plugins": [str(Path(p).resolve()) for p in plugins]}
     (out / "dataset.json").write_text(json.dumps(meta, indent=2))
