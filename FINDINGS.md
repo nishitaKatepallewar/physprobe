@@ -408,6 +408,20 @@ itself is not yet established.
   its figure). The cause is most likely a detail of the paper's pipeline that its text does not
   state (probe training length and batch, target encoding, preprocessing, or what its layer 0
   is); this is a question for the authors, not evidence that the paper's curve is wrong.
+- **Kubric stepped videos come closest to the paper's direction curve.** With the ball held
+  still within each two-frame tubelet, direction R² on Kubric videos is 0.22, 0.23, 0.27, 0.32,
+  0.44, 0.55, 0.70, 0.84 and 0.92 at layers 0–8 (ridge; the AdamW sweep gives 0.19–0.90),
+  against the paper's 0.22, 0.33, 0.38, 0.53, 0.52, 0.67, 0.55, 0.50 and 0.95 read off Fig. 2c:
+  a mean absolute difference of about 0.13 per layer, against about 0.43 for ordinary Kubric
+  videos. The sigmoid inflection falls at 23–26% of depth (layers 5–6). Speed on stepped videos
+  matches the paper from layer 2 on (0.89–0.97 against 0.85–0.96) but not at layers 0–1
+  (0.21–0.41 against about 0.84). One possible reading, not tested: if the paper's pipeline
+  repeated or resampled frames when feeding 16-frame clips to the 64-frame model
+  (`vjepa2-vitl-fpc64-256`), each tubelet would contain no motion, as here. This would not by
+  itself explain the paper's early speed values. It is a question for the authors.
+- **Acceleration on Kubric videos matches the paper's claim** that acceleration is available
+  early: its magnitude is read with R² 0.88–0.91 at layer 0 (the paper shows about 0.78), and
+  its x and y components with 0.67–0.79.
 - **The published version of the paper** (ICML 2026, PMLR 306) describes the ball datasets as
   the preprint does, again without camera intrinsics, materials or lighting values. Read from
   its figures (approximate): direction R² at layer 0 is about 0.22 (Fig. 2c) and 0.26 (Fig. 18a,
